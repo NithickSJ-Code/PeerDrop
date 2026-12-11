@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PeerDrop — Peer-to-Peer Local File Transfer</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <div class="app-shell">
+    <!-- Top Navigation -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="/assets/logo.svg" alt="PeerDrop Logo" class="brand-logo" />
+        <div>
+          <h1 class="brand-title">PeerDrop</h1>
+          <p class="brand-subtitle">Direct WebRTC P2P File Transfer</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="connectionBadge" class="status-badge status-disconnected" aria-live="polite">
+          <span class="status-dot"></span>
+          <span id="connectionStatusText">Not Connected</span>
+        </div>
+
+        <button id="themeToggleBtn" class="icon-btn" type="button" title="Toggle Dark/Light Theme" aria-label="Toggle theme">
+          <i id="themeIcon" class="fa-solid fa-sun"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Browser Compatibility Banner -->
+    <div id="compatBanner" class="alert-banner hidden" role="alert">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      <span id="compatBannerText"></span>
+    </div>
+
+    <!-- Stats & Network Overview -->
+    <section class="stats-grid" aria-label="Dashboard statistics">
+      <div class="stat-card">
+        <div class="stat-icon stat-icon-files"><i class="fa-solid fa-file-circle-check"></i></div>
+        <div>
+          <span class="stat-label">Total Files Transferred</span>
+          <strong id="statTotalFiles" class="stat-value">0</strong>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon stat-icon-data"><i class="fa-solid fa-database"></i></div>
+        <div>
+          <span class="stat-label">Total Data Transferred</span>
+          <strong id="statTotalBytes" class="stat-value">0 B</strong>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon stat-icon-security"><i class="fa-solid fa-shield-halved"></i></div>
+        <div>
+          <span class="stat-label">Transport Security</span>
+          <strong class="stat-value">DTLS / SRTP P2P</strong>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon stat-icon-network"><i class="fa-solid fa-wifi"></i></div>
+        <div class="stat-network-info">
+          <span class="stat-label">Same Wi-Fi URL</span>
+          <strong id="lanUrlText" class="stat-value stat-value-mono">Detecting...</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Dashboard Actions -->
+    <main class="dashboard-main">
+      <!-- Mode Switcher (Home / Send / Receive) -->
+      <div id="modeSelector" class="mode-cards">
+        <button id="chooseSendBtn" class="mode-card mode-card-send" type="button">
+          <div class="mode-card-icon"><i class="fa-solid fa-paper-plane"></i></div>
+          <div class="mode-card-body">
+            <h2>Send Files</h2>
+            <p>Generate a 6-character room code and stream files directly to another device.</p>
+          </div>
+          <span class="mode-card-cta">Start Sending <i class="fa-solid fa-arrow-right"></i></span>
+        </button>
+
+        <button id="chooseReceiveBtn" class="mode-card mode-card-receive" type="button">
+          <div class="mode-card-icon"><i class="fa-solid fa-download"></i></div>
+          <div class="mode-card-body">
+            <h2>Receive Files</h2>
+            <p>Enter a sender's 6-character room code to establish a direct encrypted link.</p>
+          </div>
+          <span class="mode-card-cta">Join Room <i class="fa-solid fa-arrow-right"></i></span>
+        </button>
+      </div>
+
+      <!-- SENDER WORKSPACE -->
+      <section id="senderPanel" class="workspace-panel hidden" aria-label="Send files workspace">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <span class="role-pill role-pill-send"><i class="fa-solid fa-paper-plane"></i> Sender Mode</span>
+            <h2>Share Files Directly</h2>
+          </div>
+          <button id="senderBackBtn" class="btn btn-ghost" type="button">
+            <i class="fa-solid fa-arrow-left"></i> Disconnect & Back
+          </button>
+        </div>
+
+        <div class="panel-grid">
+          <!-- Pairing Card -->
+          <div class="card pairing-card">
+            <h3>1. Pair Receiver Device</h3>
+            <p class="card-muted">Share this 6-character code with the receiving device.</p>
+
+            <div class="room-code-box">
+              <span id="senderRoomCode" class="room-code-display">------</span>
+              <button id="copyCodeBtn" class="btn btn-secondary" type="button" title="Copy room code">
+                <i class="fa-regular fa-copy"></i> Copy
+              </button>
+            </div>
+
+            <div id="senderWaitStatus" class="pairing-status">
+              <span class="pulse-ring"></span>
+              <span>Waiting for receiver to join...</span>
+            </div>
+
+            <div class="info-note">
+              <i class="fa-solid fa-circle-info"></i>
+              <span>STUN is used for NAT discovery. Restrictive corporate/symmetric NAT firewalls may require a TURN relay.</span>
+            </div>
+          </div>
+
+          <!-- File Selection Card -->
+          <div class="card">
+            <div class="card-header-row">
+              <h3>2. Select Files</h3>
+              <div class="chunk-select-wrap">
+                <label for="chunkSizeSelect">Chunk Size:</label>
+                <select id="chunkSizeSelect" class="select-input">
+                  <option value="16384">16 KB</option>
+                  <option value="65536" selected>64 KB (Default)</option>
+                  <option value="131072">128 KB</option>
+                  <option value="262144">256 KB</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Drop files here or click to browse">
+              <input id="fileInput" type="file" multiple hidden />
+              <i class="fa-solid fa-cloud-arrow-up drop-zone-icon"></i>
+              <p class="drop-zone-title">Drag & drop files here</p>
+              <p class="drop-zone-sub">or <span class="link-accent">browse from your device</span></p>
+            </div>
+
+            <div id="selectedFilesWrap" class="selected-files-wrap hidden">
+              <div class="selected-files-header">
+                <span id="selectedFilesSummary">0 files selected</span>
+                <button id="clearSelectedBtn" class="btn btn-text-danger" type="button">Clear All</button>
+              </div>
+              <ul id="selectedFilesList" class="file-queue"></ul>
+            </div>
+
+            <div class="panel-actions">
+              <button id="sendFilesBtn" class="btn btn-primary btn-lg" type="button" disabled>
+                <i class="fa-solid fa-bolt"></i> Send Files
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Upload Progress -->
+        <div id="uploadProgressCard" class="card progress-card hidden">
+          <div class="progress-header">
+            <div>
+              <span class="progress-badge progress-badge-send">Uploading via WebRTC</span>
+              <h3 id="uploadFileName">Preparing...</h3>
+            </div>
+            <button id="cancelSendBtn" class="btn btn-danger btn-sm" type="button">
+              <i class="fa-solid fa-xmark"></i> Cancel
+            </button>
+          </div>
+
+          <div class="progress-bar-track">
+            <div id="uploadProgressBar" class="progress-bar-fill progress-bar-send" style="width: 0%"></div>
+          </div>
+
+          <div class="progress-metrics">
+            <span><strong id="uploadPercent">0%</strong></span>
+            <span id="uploadBytes">0 B / 0 B</span>
+            <span id="uploadSpeed">0.00 MB/s</span>
+            <span id="uploadEta">ETA: --</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- RECEIVER WORKSPACE -->
+      <section id="receiverPanel" class="workspace-panel hidden" aria-label="Receive files workspace">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <span class="role-pill role-pill-receive"><i class="fa-solid fa-download"></i> Receiver Mode</span>
+            <h2>Receive Files Directly</h2>
+          </div>
+          <button id="receiverBackBtn" class="btn btn-ghost" type="button">
+            <i class="fa-solid fa-arrow-left"></i> Disconnect & Back
+          </button>
+        </div>
+
+        <div class="panel-grid">
+          <!-- Join Room Card -->
+          <div class="card pairing-card">
+            <h3>1. Enter Room Code</h3>
+            <p class="card-muted">Enter the 6-character code displayed on the sender's screen.</p>
+
+            <form id="joinRoomForm" class="join-form" novalidate>
+              <input
+                id="roomCodeInput"
+                class="code-input"
+                type="text"
+                maxlength="6"
+                placeholder="ABC123"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="6-character room code"
+              />
+              <button id="connectRoomBtn" class="btn btn-primary" type="submit">
+                <i class="fa-solid fa-link"></i> Connect
+              </button>
+            </form>
+
+            <p id="joinErrorMsg" class="inline-error hidden" role="alert"></p>
+
+            <div id="receiverStatusBox" class="pairing-status hidden">
+              <span class="pulse-ring"></span>
+              <span id="receiverStatusText">Connecting to peer...</span>
+            </div>
+
+            <div class="info-note">
+              <i class="fa-solid fa-memory"></i>
+              <span>Received files are assembled in browser memory using Blob. Very large files (&gt; 1–2 GB) depend on available device RAM.</span>
+            </div>
+          </div>
+
+          <!-- Incoming / Received Files Card -->
+          <div class="card">
+            <h3>2. Received Files</h3>
+            <div id="receiverEmptyState" class="empty-state">
+              <i class="fa-regular fa-folder-open"></i>
+              <p>No files received yet. Once connected, incoming files will appear here automatically.</p>
+            </div>
+            <ul id="receivedFilesList" class="received-list hidden"></ul>
+          </div>
+        </div>
+
+        <!-- Live Download Progress -->
+        <div id="downloadProgressCard" class="card progress-card hidden">
+          <div class="progress-header">
+            <div>
+              <span class="progress-badge progress-badge-receive">Receiving via WebRTC</span>
+              <h3 id="downloadFileName">Incoming file...</h3>
+              <p id="downloadFileMeta" class="card-muted"></p>
+            </div>
+          </div>
+
+          <div class="progress-bar-track">
+            <div id="downloadProgressBar" class="progress-bar-fill progress-bar-receive" style="width: 0%"></div>
+          </div>
+
+          <div class="progress-metrics">
+            <span><strong id="downloadPercent">0%</strong></span>
+            <span id="downloadBytes">0 B / 0 B</span>
+            <span id="downloadSpeed">0.00 MB/s</span>
+            <span id="downloadEta">ETA: --</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TRANSFER HISTORY -->
+      <section class="card history-section" aria-label="Transfer history">
+        <div class="card-header-row">
+          <div>
+            <h2><i class="fa-solid fa-clock-rotate-left"></i> Transfer History</h2>
+            <p class="card-muted">Stored locally in your browser. No file contents are ever saved or uploaded.</p>
+          </div>
+          <button id="clearHistoryBtn" class="btn btn-text-danger" type="button">
+            <i class="fa-solid fa-trash-can"></i> Clear History
+          </button>
+        </div>
+
+        <div id="historyEmptyState" class="empty-state compact">
+          <p>No transfers recorded yet.</p>
+        </div>
+
+        <div id="historyTableWrap" class="table-wrap hidden">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>File Name</th>
+                <th>Size</th>
+                <th>Direction</th>
+                <th>Status</th>
+                <th>Date &amp; Time</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle"><i class="fa-solid fa-paper-plane"></i> Confirm File Transfer</h3>
+      </div>
+      <p id="confirmModalBody" class="modal-body"></p>
+      <div class="modal-actions">
+        <button id="confirmCancelBtn" class="btn btn-ghost" type="button">Cancel</button>
+        <button id="confirmProceedBtn" class="btn btn-primary" type="button">Start Transfer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Socket.IO Client (served automatically by Express/Socket.IO server) -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

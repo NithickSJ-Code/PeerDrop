@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: peerdrop
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ROOM_TTL_MS
+        value: "900000"
+      # Optional: Add TURN credentials for restrictive/mobile networks
+      # - key: TURN_URLS
+      #   value: turn:your-turn-server:3478
+      # - key: TURN_USERNAME
+      #   value: your-username
+      # - key: TURN_CREDENTIAL
+      #   value: your-password
