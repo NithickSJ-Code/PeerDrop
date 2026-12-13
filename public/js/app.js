@@ -158,12 +158,12 @@ function setConnectionStatus(statusType, text) {
 // Theme Management
 // ==========================================================================
 function initTheme() {
-  const saved = localStorage.getItem(THEME_STORAGE_KEY) || 'dark';
+  const saved = localStorage.getItem(THEME_STORAGE_KEY) || 'light';
   applyTheme(saved);
 
   dom.themeToggleBtn.addEventListener('click', () => {
-    const current = document.documentElement.getAttribute('data-theme') || 'dark';
-    const next = current === 'dark' ? 'light' : 'dark';
+    const current = document.documentElement.getAttribute('data-theme') || 'light';
+    const next = current === 'light' ? 'dark' : 'light';
     applyTheme(next);
     localStorage.setItem(THEME_STORAGE_KEY, next);
   });
